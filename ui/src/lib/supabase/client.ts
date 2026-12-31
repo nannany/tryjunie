@@ -1,7 +1,10 @@
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import {
+  createClient as createSupabaseClient,
+  type SupabaseClient,
+} from "@supabase/supabase-js";
 
 // シングルトンインスタンス
-let supabaseInstance: ReturnType<typeof createSupabaseClient> | null = null;
+let supabaseInstance: SupabaseClient | null = null;
 
 export function createClient() {
   // 既にインスタンスが存在する場合はそれを返す
