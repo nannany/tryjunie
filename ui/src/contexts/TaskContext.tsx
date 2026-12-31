@@ -11,11 +11,7 @@ export interface TaskEditActions {
   handleEditStart: (
     taskId: string,
     field:
-      | "title"
-      | "estimated_minute"
-      | "start_time"
-      | "end_time"
-      | "category_id",
+      "title" | "estimated_minute" | "start_time" | "end_time" | "category_id",
     value: string,
   ) => void;
   handleEditChange: (e: React.ChangeEvent<HTMLInputElement>) => void;

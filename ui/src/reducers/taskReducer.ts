@@ -46,8 +46,19 @@ export const taskReducer = (state: Task[], action: TaskAction): Task[] => {
     }
     case "DELETE_TASK":
       return state.filter((task) => task.id !== action.payload);
-    case "REORDER_TASKS":
-      return action.payload;
+    case "REORDER_TASKS": {
+      // 保存中に追加・編集・削除された行は維持し、順序だけを反映する。
+      const current = new Map(state.map((task) => [task.id, task]));
+      const reordered = action.payload.flatMap(({ id, task_order }) => {
+        const task = current.get(id);
+        return task && !task.start_time ? [{ ...task, task_order }] : [];
+      });
+      const ids = new Set(reordered.map((task) => task.id));
+      let index = 0;
+      return state.map((task) =>
+        ids.has(task.id) ? reordered[index++] : task,
+      );
+    }
     default:
       return state;
   }

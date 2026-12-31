@@ -1,3 +1,4 @@
+import { isTaskDate, todayInTokyo } from "../_shared/task-date.ts";
 // Follow this setup guide to integrate the Deno language server with your editor:
 // https://deno.land/manual/getting_started/setup_your_environment
 // This enables autocomplete, go to definition, etc.
@@ -44,12 +45,8 @@ function validateTaskData(data: any): { valid: boolean; errors?: string[] } {
     errors.push("見積時間は0以上の数値である必要があります");
   }
 
-  if (data.task_date !== undefined) {
-    try {
-      new Date(data.task_date);
-    } catch (e) {
-      errors.push("日付の形式が無効です");
-    }
+  if (data.task_date !== undefined && !isTaskDate(data.task_date)) {
+    errors.push("task_date は実在する日付を YYYY-MM-DD 形式で指定してください");
   }
 
   return {
@@ -151,6 +148,7 @@ Deno.serve(async (req) => {
       serviceRoleKey, // Already checked
       {
         auth: {
+          autoRefreshToken: false,
           persistSession: false,
         },
       },
@@ -228,7 +226,7 @@ Deno.serve(async (req) => {
     } catch (e) {
       console.error(
         "Exception during last_used_at update for integration key:",
-        e.message,
+        e,
       );
       // Non-critical error, so we don't return. Log and continue.
     }
@@ -243,7 +241,7 @@ Deno.serve(async (req) => {
     } catch (e) {
       // This catch block is now for unexpected errors during token creation itself,
       // as specific env var checks are done earlier or within createToken.
-      console.error("JWT generation error:", e.message);
+      console.error("JWT generation error:", e);
       return new Response(
         JSON.stringify({
           error: "Failed to generate authentication token.",
@@ -277,7 +275,7 @@ Deno.serve(async (req) => {
       // リクエストボディでuser_idが指定されていなければ、検証済みのactualUserIdを使用
       user_id: taskData.user_id || actualUserId,
       // task_dateが指定されていなければ今日の日付を使用
-      task_date: taskData.task_date || new Date().toISOString().split("T")[0],
+      task_date: taskData.task_date ?? todayInTokyo(),
     };
 
     // タスクの保存
@@ -317,7 +315,7 @@ Deno.serve(async (req) => {
     );
   } catch (error) {
     // 予期しないエラー
-    console.error("Unexpected server error:", error.message, error.stack); // Log more details for server-side debugging
+    console.error("Unexpected server error:", error); // Log more details for server-side debugging
     return new Response(
       JSON.stringify({
         error: "An unexpected server error occurred.", // Generic message to client

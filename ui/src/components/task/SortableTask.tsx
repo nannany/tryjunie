@@ -25,6 +25,7 @@ const SortableTask = ({ task }: SortableTaskProps) => {
   const { attributes, listeners, setNodeRef, transform, transition } =
     useSortable({
       id: task.id,
+      disabled: !!task.start_time,
     });
 
   const style = {

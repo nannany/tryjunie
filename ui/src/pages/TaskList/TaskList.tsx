@@ -1,5 +1,4 @@
 import React, {
-  Suspense,
   useEffect,
   useReducer,
   useState,
@@ -51,20 +50,45 @@ const supabase = createClient();
 const TaskList = () => {
   const { user } = useSupabaseUser();
 
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const taskDate = selectedDate.toLocaleDateString("sv-SE", {
+    timeZone: "Asia/Tokyo",
+  });
+
+  // 日付ごとに状態を分け、前日の取得や保存の応答を新しい一覧に反映させない。
+  return (
+    <DailyTasks
+      key={`${user?.id}:${taskDate}`}
+      selectedDate={selectedDate}
+      taskDate={taskDate}
+      setSelectedDate={setSelectedDate}
+    />
+  );
+};
+
+type Suggestion = Pick<Task, "title" | "category_id" | "estimated_minute">;
+
+function DailyTasks({
+  selectedDate,
+  taskDate,
+  setSelectedDate,
+}: {
+  selectedDate: Date;
+  taskDate: string;
+  setSelectedDate: (date: Date) => void;
+}) {
+  const { user } = useSupabaseUser();
   const [tasks, dispatch] = useReducer(taskReducer, []);
   const [categories, setCategories] = useState<Category[]>([]);
-
-  const [newTaskTitle, setNewTaskTitle] = useState("");
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(
-    new Date(),
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">(
+    "loading",
   );
-  const [taskSuggestions, setTaskSuggestions] = useState<
-    {
-      title: string;
-      category_id: string | null;
-      estimated_minute: number | null;
-    }[]
-  >([]);
+  const [attempt, retry] = useReducer((n: number) => n + 1, 0);
+  const [newTaskTitle, setNewTaskTitle] = useState("");
+  const [adding, setAdding] = useState(false);
+  const savingOrder = useRef(false);
+  const searchVersion = useRef(0);
+  const [taskSuggestions, setTaskSuggestions] = useState<Suggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(-1);
   const debounceTimeoutRef = useRef<number | null>(null);
@@ -77,7 +101,7 @@ const TaskList = () => {
 
   // 過去のタスク名を検索
   const searchTaskNames = useCallback(
-    async (query: string) => {
+    async (query: string, version: number) => {
       if (!query.trim() || !user?.id) {
         setTaskSuggestions([]);
         setShowSuggestions(false);
@@ -93,6 +117,7 @@ const TaskList = () => {
         .order("created_at", { ascending: false })
         .limit(5);
 
+      if (version !== searchVersion.current) return;
       if (error) {
         console.error("Error searching task names:", error);
         return;
@@ -132,8 +157,9 @@ const TaskList = () => {
       if (debounceTimeoutRef.current) {
         clearTimeout(debounceTimeoutRef.current);
       }
+      const version = ++searchVersion.current;
       debounceTimeoutRef.current = window.setTimeout(() => {
-        searchTaskNames(query);
+        searchTaskNames(query, version);
       }, 300);
     },
     [searchTaskNames],
@@ -181,35 +207,34 @@ const TaskList = () => {
     })();
   }, []);
 
-  // タスクを取得
   useEffect(() => {
-    if (selectedDate) {
-      (async (date: Date) => {
-        const { data, error } = await supabase
-          .from("tasks")
-          .select("*")
-          .eq(
-            "task_date",
-            convertDateStringToDate(
-              date
-                .toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })
-                .split(" ")[0],
-            ),
-          )
-          .order("start_time", { ascending: true, nullsFirst: true })
-          .order("task_order", { ascending: true, nullsFirst: true });
+    let active = true;
+    setLoadState("loading");
+    void (async () => {
+      const { data, error } = await supabase
+        .from("tasks")
+        .select("*")
+        .eq("task_date", taskDate)
+        .order("start_time", { ascending: true, nullsFirst: true })
+        .order("task_order", { ascending: true, nullsFirst: true })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .returns<Task[]>();
 
-        if (error) {
-          console.error("Error fetching tasks:", error);
-        } else if (data) {
-          dispatch({
-            type: "SET_TASKS",
-            payload: (data as unknown as Task[]) || [],
-          });
-        }
-      })(selectedDate);
-    }
-  }, [selectedDate]);
+      if (!active) return;
+      if (error || !data) {
+        setLoadState("error");
+        return;
+      }
+      dispatch({ type: "SET_TASKS", payload: data });
+      setLoadState("ready");
+    })();
+
+    return () => {
+      active = false;
+      if (debounceTimeoutRef.current) clearTimeout(debounceTimeoutRef.current);
+    };
+  }, [taskDate, attempt]);
 
   // 完了予定時刻を計算
   const calculateEndTime = (minutes: number | null) => {
@@ -230,18 +255,12 @@ const TaskList = () => {
     return sum + (task.estimated_minute || 0);
   }, 0);
 
-  // 2025/4/4 のような文字列をpostgresのdate型として扱える文字列(2025-04-04)に変換
-  const convertDateStringToDate = (dateString: string) => {
-    const [year, month, day] = dateString.split("/");
-    return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
-  };
-
   // タスク繰り返し機能
   const handleRepeatTask = async (originalTask: Task) => {
-    if (!selectedDate || !user?.id) {
+    if (!user?.id) {
       toast({
         title: "Error",
-        description: "User not authenticated or date not selected",
+        description: "User not authenticated",
         variant: "destructive",
       });
       return;
@@ -255,11 +274,7 @@ const TaskList = () => {
         user_id: user.id,
         estimated_minute: originalTask.estimated_minute,
         category_id: originalTask.category_id,
-        task_date: convertDateStringToDate(
-          selectedDate
-            .toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })
-            .split(" ")[0],
-        ),
+        task_date: taskDate,
       };
 
       const { data, error } = await supabase
@@ -338,127 +353,49 @@ const TaskList = () => {
     }
   };
 
-  // クイックタスク追加
-  const handleAddTask = async () => {
-    if (!newTaskTitle.trim()) {
-      toast({
-        title: "Validation Error",
-        description: "Task title is required",
-        variant: "destructive",
-      });
-      return;
-    }
+  // 入力・候補のどちらからでも、保存中は同じフォームをロックする。
+  const handleAddTask = async (suggestion?: Suggestion) => {
+    const title = suggestion?.title ?? newTaskTitle;
+    if (adding || loadState !== "ready" || !title.trim() || !user?.id) return;
 
-    if (!selectedDate) {
-      toast({
-        title: "Validation Error",
-        description: "Please select a date",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    // ユーザー情報を取得
-    const userId = user?.id;
-
-    if (!userId) {
-      toast({
-        title: "Error",
-        description: "User not authenticated",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    startTransition(async () => {
-      // 新しいタスクを作成
-      const newTask = {
-        title: newTaskTitle,
-        description: "",
-        user_id: userId,
-        estimated_minute: null,
-        task_date: convertDateStringToDate(
-          selectedDate
-            .toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })
-            .split(" ")[0],
-        ),
-      };
-
-      const { data, error } = await supabase
-        .from("tasks")
-        .insert(newTask)
-        .select();
-
-      if (error) {
-        toast({
-          title: "Error",
-          description: "Failed to add task",
-          variant: "destructive",
-        });
-        console.error("Error adding task:", error);
-      } else {
-        // 新しく追加されたタスクをリストの先頭に追加
-        dispatch({
-          type: "ADD_TASK",
-          payload: (data?.[0] as unknown as Task) || ({} as Task),
-        });
-
-        // 入力フィールドをリセット
-        setNewTaskTitle("");
-      }
-    });
-  };
-
-  // 提案を選択
-  const selectSuggestion = async (suggestion: {
-    title: string;
-    category_id: string | null;
-    estimated_minute: number | null;
-  }) => {
+    setAdding(true);
+    searchVersion.current++;
     setShowSuggestions(false);
     setSelectedSuggestionIndex(-1);
-    setNewTaskTitle("");
-
-    // 提案されたタスク名で直接タスクを追加
-    if (!selectedDate || !user?.id) return;
-
-    startTransition(async () => {
-      const newTask = {
-        title: suggestion.title,
-        description: "",
-        user_id: user.id,
-        estimated_minute: suggestion.estimated_minute,
-        category_id: suggestion.category_id,
-        task_date: convertDateStringToDate(
-          selectedDate
-            .toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })
-            .split(" ")[0],
-        ),
-      };
-
+    try {
       const { data, error } = await supabase
         .from("tasks")
-        .insert(newTask)
-        .select();
+        .insert({
+          title,
+          description: "",
+          user_id: user.id,
+          estimated_minute: suggestion?.estimated_minute ?? null,
+          category_id: suggestion?.category_id ?? null,
+          task_date: taskDate,
+        })
+        .select()
+        .single<Task>();
 
-      if (error) {
+      if (error || !data) {
+        setShowSuggestions(!!suggestion);
         toast({
-          title: "Error",
-          description: "Failed to add task",
+          title: "タスクを追加できませんでした",
+          description: "もう一度お試しください。",
           variant: "destructive",
         });
-        console.error("Error adding task:", error);
-      } else {
-        dispatch({
-          type: "ADD_TASK",
-          payload: (data?.[0] as unknown as Task) || ({} as Task),
-        });
+        return;
       }
-    });
+      dispatch({ type: "ADD_TASK", payload: data });
+      setNewTaskTitle("");
+      setTaskSuggestions([]);
+    } finally {
+      setAdding(false);
+    }
   };
 
   // キー入力イベントを処理
   const handleNewTaskKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (adding || (e.repeat && e.key === "Enter")) return;
     if (showSuggestions) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
@@ -473,7 +410,7 @@ const TaskList = () => {
       } else if (e.key === "Enter" && !e.nativeEvent.isComposing) {
         e.preventDefault();
         if (selectedSuggestionIndex >= 0) {
-          selectSuggestion(taskSuggestions[selectedSuggestionIndex]);
+          handleAddTask(taskSuggestions[selectedSuggestionIndex]);
         } else {
           handleAddTask();
         }
@@ -491,6 +428,8 @@ const TaskList = () => {
     const value = e.target.value;
     setNewTaskTitle(value);
     setSelectedSuggestionIndex(-1);
+    setShowSuggestions(false);
+    setTaskSuggestions([]);
     debouncedSearch(value);
   };
 
@@ -498,32 +437,39 @@ const TaskList = () => {
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
 
-    if (over && active.id !== over.id) {
-      const oldIndex = tasks.findIndex((task) => task.id === active.id);
-      const newIndex = tasks.findIndex((task) => task.id === over.id);
+    if (!over || active.id === over.id || savingOrder.current) return;
+    const pending = tasks.filter((task) => !task.start_time);
+    const from = pending.findIndex((task) => task.id === active.id);
+    const to = pending.findIndex((task) => task.id === over.id);
+    if (from < 0 || to < 0) return;
 
-      const newTasks = arrayMove(tasks, oldIndex, newIndex);
-      dispatch({ type: "REORDER_TASKS", payload: newTasks });
-
-      // over.id の taskを取得
-      const overTask = tasks.find((task) => task.id === over.id);
-
-      // データベースの順序を更新。 update_task_order 関数を呼び出す
-      const { error } = await supabase.rpc("update_task_order", {
-        p_id: active.id,
-        p_user_id: overTask?.user_id,
-        p_task_date: overTask?.task_date,
-        p_task_order: overTask?.task_order,
+    const ordered = arrayMove(pending, from, to);
+    savingOrder.current = true;
+    dispatch({
+      type: "REORDER_TASKS",
+      payload: ordered.map((task, index) => ({
+        ...task,
+        task_order: index + 1,
+      })),
+    });
+    try {
+      const { error } = await supabase.rpc("reorder_pending_tasks", {
+        p_date: taskDate,
+        p_ids: ordered.map((task) => task.id),
       });
-
       if (error) {
+        dispatch({ type: "REORDER_TASKS", payload: pending });
         toast({
-          title: "Error",
-          description: "Failed to update task order",
+          title: "並べ替えを保存できませんでした",
+          description:
+            error.code === "P0001"
+              ? "タスクの状態が変わりました。一覧を再読み込みしてください。"
+              : "元の順序に戻しました。通信状態を確認してお試しください。",
           variant: "destructive",
         });
-        console.error("Error updating task order:", error);
       }
+    } finally {
+      savingOrder.current = false;
     }
   };
 
@@ -567,24 +513,18 @@ const TaskList = () => {
               <PopoverTrigger asChild>
                 <Button
                   variant={"outline"}
-                  className={cn(
-                    "w-[240px] justify-start text-left font-normal",
-                    !selectedDate && "text-muted-foreground",
-                  )}
+                  className="w-[240px] justify-start text-left font-normal"
                 >
                   <Calendar className="mr-2 h-4 w-4" />
-                  {selectedDate ? (
-                    format(selectedDate, "PPP", { locale: ja })
-                  ) : (
-                    <span>日付を選択</span>
-                  )}
+                  {format(selectedDate, "PPP", { locale: ja })}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="end">
                 <CalendarComponent
                   mode="single"
                   selected={selectedDate}
-                  onSelect={setSelectedDate}
+                  required
+                  onSelect={(date) => date && setSelectedDate(date)}
                   initialFocus
                   locale={ja}
                 />
@@ -601,15 +541,14 @@ const TaskList = () => {
                 <Input
                   placeholder="新しいタスク名を入力"
                   value={newTaskTitle}
+                  readOnly={adding}
+                  disabled={loadState !== "ready"}
                   onChange={handleTaskTitleChange}
                   onKeyDown={handleNewTaskKeyDown}
                   className="w-full"
-                  onBlur={() => {
-                    // 少し遅延してから非表示にする（クリックイベントを処理するため）
-                    setTimeout(() => setShowSuggestions(false), 200);
-                  }}
+                  onBlur={() => setShowSuggestions(false)}
                   onFocus={() => {
-                    if (taskSuggestions.length > 0) {
+                    if (!adding && taskSuggestions.length > 0) {
                       setShowSuggestions(true);
                     }
                   }}
@@ -624,7 +563,8 @@ const TaskList = () => {
                           selectedSuggestionIndex === index &&
                             "bg-blue-50 text-blue-600",
                         )}
-                        onClick={() => selectSuggestion(suggestion)}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => handleAddTask(suggestion)}
                       >
                         {suggestion.title}
                       </div>
@@ -632,7 +572,12 @@ const TaskList = () => {
                   </div>
                 )}
               </div>
-              <Button onClick={handleAddTask} disabled={!newTaskTitle.trim()}>
+              <Button
+                onClick={() => handleAddTask()}
+                disabled={
+                  adding || loadState !== "ready" || !newTaskTitle.trim()
+                }
+              >
                 クイック追加
               </Button>
             </div>
@@ -644,13 +589,14 @@ const TaskList = () => {
             <CardTitle>タスク一覧</CardTitle>
           </CardHeader>
           <CardContent>
-            <Suspense
-              fallback={
-                <p className="text-center text-muted-foreground">
-                  タスクを読み込み中...
-                </p>
-              }
-            >
+            {loadState === "loading" ? (
+              <p role="status">タスクを読み込み中...</p>
+            ) : loadState === "error" ? (
+              <div role="alert">
+                タスクを取得できませんでした。
+                <Button onClick={retry}>再試行</Button>
+              </div>
+            ) : (
               <div className="space-y-4">
                 {tasks.length > 0 ? (
                   <DndContext
@@ -673,7 +619,7 @@ const TaskList = () => {
                   </p>
                 )}
               </div>
-            </Suspense>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -687,6 +633,6 @@ const TaskList = () => {
       />
     </TaskProvider>
   );
-};
+}
 
 export default TaskList;
