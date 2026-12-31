@@ -93,7 +93,8 @@ export const useTaskActions = (dispatch: React.Dispatch<TaskAction>) => {
     if (error || !data || !("task" in data) || !data.task) {
       toast({
         title: "Error",
-        description: "タスクを中断できませんでした。一覧を再読み込みしてください。",
+        description:
+          "タスクを中断できませんでした。一覧を再読み込みしてください。",
         variant: "destructive",
       });
       return;
