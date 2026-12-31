@@ -41,7 +41,7 @@ Deno.test("createToken generates a valid JWT with correct claims", async () => {
     // For now, calling the adapted version:
     token = await createToken(mockUserId, mockJwtSecret, mockSupabaseUrl);
   } catch (e) {
-    error = e;
+    error = e instanceof Error ? e : new Error(String(e));
   } finally {
     // Restore original Deno.env.get
     Deno.env.get = originalEnvGet;
@@ -57,7 +57,7 @@ Deno.test("createToken generates a valid JWT with correct claims", async () => {
     const key = await importKeyForVerification(mockJwtSecret);
     decodedPayload = await djwt.verify(token!, key);
   } catch (e) {
-    verificationError = e;
+    verificationError = e instanceof Error ? e : new Error(String(e));
   }
 
   assert(
@@ -131,7 +131,7 @@ Deno.test(
       // The error will likely come from crypto.subtle.importKey.
       await createToken(mockUserId, weakSecret, mockSupabaseUrl);
     } catch (e) {
-      error = e;
+      error = e instanceof Error ? e : new Error(String(e));
     }
 
     assertExists(

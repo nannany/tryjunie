@@ -1,3 +1,4 @@
+import { isTaskDate } from "../_shared/task-date.ts";
 // Follow this setup guide to integrate the Deno language server with your editor:
 // https://deno.land/manual/getting_started/setup_your_environment
 // This enables autocomplete, go to definition, etc.
@@ -101,31 +102,10 @@ function validateTaskUpdateData(data: any): {
 
   // Task Date (YYYY-MM-DD)
   if (data.task_date !== undefined) {
-    if (data.task_date === null) {
-      validatedData.task_date = null as any;
-    } else if (typeof data.task_date !== "string") {
-      errors.push("task_date must be a string or null if provided.");
+    if (isTaskDate(data.task_date)) {
+      validatedData.task_date = data.task_date;
     } else {
-      const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
-      if (!isoDatePattern.test(data.task_date)) {
-        errors.push(
-          "task_date must be a valid ISO date string (YYYY-MM-DD) or null if provided.",
-        );
-      } else {
-        const date = new Date(data.task_date);
-        const [year, month, day] = data.task_date.split("-").map(Number);
-        if (
-          date.getUTCFullYear() !== year ||
-          date.getUTCMonth() + 1 !== month ||
-          date.getUTCDate() !== day
-        ) {
-          errors.push(
-            "task_date is not a valid calendar date (e.g., 2023-02-30 is invalid or date doesn't exist).",
-          );
-        } else {
-          validatedData.task_date = data.task_date;
-        }
-      }
+      errors.push("task_date must be a valid calendar date (YYYY-MM-DD).");
     }
   }
 
@@ -250,7 +230,7 @@ const requestHandler = async (req: Request): Promise<Response> => {
 
   try {
     const serviceRoleClient = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false },
+      auth: { persistSession: false, autoRefreshToken: false },
     });
 
     const { data: keyData, error: keyError } = await serviceRoleClient
@@ -301,7 +281,7 @@ const requestHandler = async (req: Request): Promise<Response> => {
     try {
       token = await createToken(actualUserId, jwtSecret, supabaseUrl);
     } catch (e) {
-      console.error("JWT generation error:", e.message);
+      console.error("JWT generation error:", e);
       return new Response(
         JSON.stringify({ error: "Failed to generate authentication token." }),
         { status: 500, headers: { "Content-Type": "application/json" } },
@@ -328,7 +308,7 @@ const requestHandler = async (req: Request): Promise<Response> => {
       return new Response(
         JSON.stringify({
           error: "Invalid JSON in request body.",
-          details: e.message,
+          details: e instanceof Error ? e.message : String(e),
         }),
         { status: 400, headers: { "Content-Type": "application/json" } },
       );
@@ -422,7 +402,7 @@ const requestHandler = async (req: Request): Promise<Response> => {
       { status: 200, headers: { "Content-Type": "application/json" } },
     );
   } catch (error) {
-    console.error("Unexpected server error:", error.message, error.stack);
+    console.error("Unexpected server error:", error);
     return new Response(
       JSON.stringify({ error: "An unexpected server error occurred." }),
       { status: 500, headers: { "Content-Type": "application/json" } },

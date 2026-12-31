@@ -1,3 +1,4 @@
+import { isTaskDate } from "../_shared/task-date.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -87,9 +88,7 @@ export const handler = async (req: Request): Promise<Response> => {
   }
 
   const dateString = requestData.date;
-  const date = new Date(dateString);
-
-  if (isNaN(date.getTime())) {
+  if (!isTaskDate(dateString)) {
     return new Response(JSON.stringify({ error: "Invalid date format" }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
@@ -111,6 +110,7 @@ export const handler = async (req: Request): Promise<Response> => {
     serviceRoleKey, // Already checked
     {
       auth: {
+        autoRefreshToken: false,
         persistSession: false,
       },
     },
