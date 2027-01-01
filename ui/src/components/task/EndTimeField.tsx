@@ -108,7 +108,7 @@ export const EndTimeField = ({
         終了:{" "}
       </span>
       <span style={{ color: isDisabled ? "#9ca3af" : categoryColor }}>
-        {formatTimeAsHHmm(fieldValue) || `(クリックして設定)`}
+        {formatTimeAsHHmm(fieldValue) || "未設定"}
       </span>
     </p>
   );

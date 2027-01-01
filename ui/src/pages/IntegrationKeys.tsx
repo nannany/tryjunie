@@ -197,9 +197,11 @@ const IntegrationKeysPage = () => {
   };
 
   return (
-    <div className="container mx-auto py-8">
+    <div className="container mx-auto py-3 lg:py-8">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold mb-4">インテグレーションキー</h1>
+        <h1 className="text-xl lg:text-3xl font-bold mb-4">
+          インテグレーションキー
+        </h1>
         <p className="text-gray-600">
           インテグレーションキーを使用して、外部サービスやAPIからアプリケーションにアクセスできます。
           キーは安全に保管し、公開しないでください。
@@ -215,7 +217,10 @@ const IntegrationKeysPage = () => {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleGenerateKey} className="flex items-end gap-4">
+          <form
+            onSubmit={handleGenerateKey}
+            className="flex flex-col sm:flex-row sm:items-end gap-4"
+          >
             <div className="flex-1">
               <label
                 htmlFor="keyName"
@@ -245,7 +250,7 @@ const IntegrationKeysPage = () => {
 
       {/* キー一覧 */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row items-center justify-between max-sm:flex-wrap max-sm:gap-2">
           <div>
             <CardTitle>インテグレーションキー一覧</CardTitle>
             <CardDescription>
