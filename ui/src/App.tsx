@@ -1,3 +1,4 @@
+import { OAuthConsent } from "./pages/OAuthConsent";
 import { Routes, Route } from "react-router-dom";
 import { Toaster } from "@/components/ui/toaster";
 import Layout from "@/components/Layout";
@@ -16,6 +17,7 @@ function App() {
   return (
     <>
       <Routes>
+        <Route path="/oauth/authorize" element={<OAuthConsent />} />
         {/* Auth routes */}
         <Route element={<AuthLayout />}>
           <Route path="login" element={<Login />} />
