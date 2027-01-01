@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "./ui/button";
-import { LogIn, LogOut, Key, Menu, ListChecks } from "lucide-react";
+import { LogIn, LogOut, Key, Menu, ListChecks, Bot } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
@@ -97,6 +97,16 @@ const Navbar = () => {
                     variant="ghost"
                     className="justify-start h-11"
                   >
+                    <Link to="/dots">
+                      <Bot />
+                      dots 用タスク一覧
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant="ghost"
+                    className="justify-start h-11"
+                  >
                     <Link to="/integration-keys">
                       <Key />
                       インテグレーションキー
@@ -126,6 +136,12 @@ const Navbar = () => {
                 </PopoverContent>
               </Popover>
               <div className="hidden lg:flex items-center gap-2">
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/dots">
+                    <Bot />
+                    dots 用タスク一覧
+                  </Link>
+                </Button>
                 <Button
                   asChild
                   variant="outline"
