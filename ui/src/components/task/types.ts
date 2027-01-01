@@ -7,11 +7,7 @@ export type { Task } from "@/types/task";
 export interface EditingField {
   taskId: string;
   field:
-    | "title"
-    | "estimated_minute"
-    | "start_time"
-    | "end_time"
-    | "category_id";
+    "title" | "estimated_minute" | "start_time" | "end_time" | "category_id";
 }
 
 // 共通のプロップス型
@@ -22,11 +18,7 @@ export interface TaskEditProps {
   onEditStart: (
     taskId: string,
     field:
-      | "title"
-      | "estimated_minute"
-      | "start_time"
-      | "end_time"
-      | "category_id",
+      "title" | "estimated_minute" | "start_time" | "end_time" | "category_id",
     value: string,
   ) => void;
   handleEditChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
