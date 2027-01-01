@@ -1,56 +1,52 @@
 package com.tryjunie.tasks.ui.viewmodels
 
+import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tryjunie.tasks.data.AuthRepository
-import com.tryjunie.tasks.domain.LoginCredentials
-import com.tryjunie.tasks.domain.User
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class AuthViewModel @Inject constructor(
-    private val authRepository: AuthRepository
-) : ViewModel() {
+class AuthViewModel @Inject constructor(private val repository: AuthRepository) : ViewModel() {
+    val session = repository.session
+    var busy by mutableStateOf(false)
+        private set
+    var message by mutableStateOf<String?>(null)
+        private set
 
-    private val _currentUser = MutableStateFlow<User?>(null)
-    val currentUser: StateFlow<User?> = _currentUser.asStateFlow()
+    fun clearMessage() { message = null }
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
-
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
-
-    init {
-        _currentUser.value = authRepository.getCurrentUser()
-    }
-
-    fun login(email: String, password: String) {
-        viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
-            
-            authRepository.login(LoginCredentials(email, password))
-                .onSuccess { _currentUser.value = it }
-                .onFailure { _error.value = it.message }
-            
-            _isLoading.value = false
+    fun submit(email: String, password: String, register: Boolean) {
+        runRequest(if (register) "登録できませんでした。入力内容と接続を確認してください。" else
+            "ログインできませんでした。メールアドレス、パスワードと接続を確認してください。") {
+            if (register) {
+                repository.register(email, password)
+                message = "確認メールが届いた場合は、リンクを開いてからログインしてください。"
+            } else repository.login(email, password)
         }
     }
 
-    fun logout() {
-        viewModelScope.launch {
-            authRepository.logout()
-            _currentUser.value = null
-        }
+    fun logout() = runRequest("ログアウトできませんでした。接続を確認してください。") {
+        repository.logout()
     }
 
-    fun clearError() {
-        _error.value = null
+    private fun runRequest(failure: String, block: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        clearMessage()
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                message = failure
+            } finally {
+                busy = false
+            }
+        }
     }
 }
