@@ -1,129 +1,91 @@
-# タスク管理アプリ
+# tryjunie
 
-## 概要
+日ごとのタスクと見積もり時間を管理するアプリです。Web と Android で同じタスクを扱えます。MCP クライアントからもタスクの作成と日付別の検索ができます。
 
-このプロジェクトは、React、TypeScript、Viteを使用して構築されたタスク管理アプリケーションです。ユーザーはタスクの作成、表示、管理を行うことができます。
+[Web アプリを開く](https://tryjunie.vercel.app/) · [開発環境のセットアップ](#開発環境のセットアップ)
 
-**プラットフォーム:**
-- **Webアプリ** (`ui/`): ブラウザで動作するWebアプリケーション
-- **Androidアプリ** (`android/`): Kotlin + Jetpack Compose で構築されたネイティブAndroidアプリ
+## Web アプリでできること
 
-## デプロイ
+- **予定を立てる** — 日付を選んでタスクを追加し、ドラッグ＆ドロップで順番を変更できます。
+- **作業時間を見積もる** — 一覧でタイトルと見積もり時間（分）を直接編集し、合計見積もり時間と終了予定時刻を確認できます。
+- **外部ツールと連携する** — インテグレーションキーの管理画面で MCP 連携用のキーを発行できます。
 
-このアプリケーションは以下のURLでデプロイされています：
-https://tryjunie.vercel.app/
+## アーキテクチャ
 
-## 機能
-
-- タスク一覧：タスクの統計情報（合計見積もり時間や計算された終了時刻など）がタスク一覧ページに表示されます。すべてのタスクを表示します。
-- タスク詳細：タスクの詳細（タイトル、見積もり時間（分））はタスク一覧内でインラインで編集可能です。専用のタスク詳細ページはありません。
-- タスク作成：新しいタスクを作成
-- インテグレーションキー管理：このページでインテグレーションキーを管理できます。
-
-## 技術スタック
-
-### Webアプリ (`ui/`)
-- **フロントエンド**：React、TypeScript
-- **ルーティング**：React Router
-- **スタイリング**：Tailwind CSS
-- **UIコンポーネント**：Radix UI
-- **アイコン**：Lucide React
-- **ビルドツール**：Vite
-
-### Androidアプリ (`android/`)
-- **言語**：Kotlin
-- **UIフレームワーク**：Jetpack Compose
-- **アーキテクチャ**：MVVM + Repository パターン
-- **依存性注入**：Hilt
-- **バックエンド**：Supabase Kotlin SDK
-
-## プロジェクト構成
-
-```
-tryjunie/
-├── ui/              # Webアプリケーション
-├── android/         # Androidモバイルアプリ
-├── supabase/        # Supabaseバックエンド設定
-└── mcp/             # Model Context Protocol ブリッジ
+```mermaid
+flowchart TB
+    web["Web（React）"]
+    android["Android（Jetpack Compose）"]
+    client["MCP クライアント"] -->|stdio| bridge["MCP サーバー"]
+    subgraph backend["Supabase"]
+        auth["Auth"]
+        api["データ API（PostgREST）"]
+        fn["Edge Functions"]
+        db[("PostgreSQL")]
+        api --> db
+        fn -->|キー照合・タスク操作| db
+    end
+    web -->|認証| auth
+    android -->|認証| auth
+    web -->|読み書き| api
+    android -->|読み書き| api
+    bridge -->|HTTP / x-integration-id| fn
 ```
 
-## インストール方法
+Web と Android は Supabase Auth でログインし、各 SDK からデータ API を通じてタスク（`tasks`）とカテゴリ（`categories`）を読み書きします。
 
-### Webアプリ (`ui/`)
+MCP サーバーは環境変数 `X_INTEGRATION_ID` の値をリクエストヘッダーに設定します。Edge Functions は `integration_keys` でキーを照合し、対応するユーザーのタスクを操作します。
 
-#### 前提条件
+| MCP ツール | Edge Function | 操作 |
+| --- | --- | --- |
+| `create_task` | [task-management](supabase/functions/task-management/index.ts) | タスクを作成 |
+| `search_tasks_per_day` | [search-tasks-per-day](supabase/functions/search-tasks-per-day/index.ts) | 指定日のタスクを検索 |
 
-- Node.js (バージョン14以上)
-- npm または yarn
+## 開発環境のセットアップ
 
-#### セットアップ手順
+### Web
 
-1. リポジトリをクローンする
+Node.js 22 系と npm を推奨します。接続先には開発用の Supabase プロジェクトを用意してください。ローカルで構築する場合は [Supabase のセットアップ手順](supabase/README.md) を参照してください。
 
-   ```bash
-   git clone [ここにリポジトリのURLを挿入してください]
-   cd tryjunie
-   ```
-
-2. UI ディレクトリに移動して依存関係をインストールする
+1. リポジトリを取得し、依存関係をインストールします。
 
    ```bash
-   cd ui
-   npm install --legacy-peer-deps
-   # または
-   yarn install
+   git clone https://github.com/nannany/tryjunie.git
+   cd tryjunie/ui
+   npm ci --legacy-peer-deps
    ```
 
-3. 開発サーバーを起動する
+2. `ui/.env.local` を作成し、接続先の URL と anon キーを設定します。
 
-   ```bash
-   npm run dev
-   # または
-   yarn dev
+   ```dotenv
+   VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+   VITE_SUPABASE_ANON_KEY=<anon-key>
    ```
 
-4. ブラウザで以下のURLにアクセスする
-   ```
-   http://localhost:5173
-   ```
+   `VITE_` で始まる変数はブラウザに公開されます。管理者用の `service_role` キーやインテグレーションキーは設定しないでください。
 
-### Androidアプリ (`android/`)
+3. `ui/` で `npm run dev` を実行し、[http://localhost:5173](http://localhost:5173) を開きます。
 
-Androidアプリのセットアップと実行方法については、[android/README.md](android/README.md) を参照してください。
+### Android
 
-## 使用方法
+Android Studio で [android/](android/) を開き、[設定例](android/local.properties.example) を参考に `android/local.properties` に Supabase の接続情報を設定します。Gradle Sync 後、実機またはエミュレーターで実行します。必要な SDK などは [Android の開発手順](android/README.md) を参照してください。
 
-- **タスク一覧ページ**: アプリケーションのメインページです。特定の日付のタスクを表示し、タスクの並び替え、編集、削除が可能です。また、タスクの総見積もり時間などの統計もここに表示されます。
-- **タスクのクイック追加**: タスク一覧ページの上部にある入力フィールドから、新しいタスクを迅速に追加できます。
-- **タスクのインライン編集**: 各タスクのタイトルや見積もり時間は、一覧内で直接クリックして編集できます。
-- **インテグレーションキー管理**: ナビゲーションメニューからアクセスし、外部サービスとの連携に使用するAPIキーなどを管理します。
+### MCP
 
-## 開発コマンド
+[MCP サーバーの起動手順](mcp/README.ja.md) と合わせて、[実装](mcp/index.ts) の接続先を確認してください。現行の実装では関数のベース URL がコード内に固定されており、`SUPABASE_FUNCTION_URL` を設定しても切り替わりません。接続先を確認してから、その環境で発行したキーを MCP サーバーの環境変数 `X_INTEGRATION_ID` に設定してください。
 
-### Webアプリ (`ui/`)
+## Web の開発コマンド
 
-- `npm run dev`：開発サーバーを起動します
-- `npm run build`：プロダクション用にアプリケーションをビルドします
-- `npm run lint`：ESLintを使用してコードをリントします
-- `npm run preview`：ビルドされたアプリケーションをプレビューします
+[ui/](ui/) で実行します。Web アプリは TypeScript、React、Vite を使い、画面のスタイリングには Tailwind CSS を採用しています。
 
-### Androidアプリ (`android/`)
-
-Kotlin と Jetpack Compose で構築されたネイティブAndroidアプリです。
-
-**前提条件:**
-- Android Studio Hedgehog (2023.1.1) 以上
-- JDK 17 以上
-- Android SDK
-
-**セットアップ:**
-1. Android Studio で `android/` ディレクトリを開く
-2. `local.properties` に Supabase の設定を追加
-3. Gradle Sync を実行
-4. エミュレーターまたは実機で実行
-
-詳細は [android/README.md](android/README.md) を参照してください。
+| コマンド | 用途 |
+| --- | --- |
+| `npm run dev` | 開発サーバーを起動 |
+| `npm run lint` | ESLint でコードを検査 |
+| `npm run test -- --run` | Vitest でテストを一度実行 |
+| `npm run build` | TypeScript の型チェック後、Vite でビルド |
+| `npm run preview` | ビルド結果をローカルで確認 |
 
 ## ライセンス
 
-このプロジェクトはプライベートであり、特定のライセンスの下で配布されていません。
+[MIT License](LICENSE)
