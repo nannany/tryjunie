@@ -122,18 +122,20 @@ export const CurrentTaskFooter = ({
 
   return (
     <div
-      className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg p-4 z-50"
+      className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg p-4 z-40 max-lg:px-4 max-lg:pt-2 max-lg:pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
       style={{ borderTopColor: categoryColor }}
     >
-      <div className="max-w-4xl mx-auto flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="max-w-4xl mx-auto flex items-center justify-between max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto_auto] max-lg:gap-x-2 max-lg:gap-y-1">
+        <div className="flex items-center gap-4 max-lg:col-span-3 min-w-0 max-lg:gap-2">
           <div
-            className="w-3 h-3 rounded-full animate-pulse"
+            className="shrink-0 w-3 h-3 rounded-full animate-pulse"
             style={{ backgroundColor: categoryColor }}
           />
-          <div>
-            <p className="font-medium text-gray-900">{currentTask.title}</p>
-            <div className="flex items-center gap-2 text-sm text-gray-600">
+          <div className="min-w-0">
+            <p className="font-medium text-gray-900 truncate">
+              {currentTask.title}
+            </p>
+            <div className="hidden lg:flex items-center gap-2 text-sm text-gray-600">
               {category && (
                 <span style={{ color: categoryColor }}>{category.name}</span>
               )}
@@ -143,10 +145,10 @@ export const CurrentTaskFooter = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="text-right">
+        <div className="flex items-center gap-4 max-lg:contents">
+          <div className="lg:text-right">
             <p
-              className={`text-2xl font-mono font-bold ${isOverEstimated ? "animate-pulse" : ""}`}
+              className={`text-2xl max-lg:text-xl font-mono font-bold ${isOverEstimated ? "animate-pulse" : ""}`}
               style={{ color: timeDisplayColor }}
             >
               {formatElapsedTime(elapsedTime)}
@@ -163,7 +165,7 @@ export const CurrentTaskFooter = ({
             size="sm"
             variant="outline"
             onClick={() => onPauseTask(currentTask)}
-            className="hover:bg-orange-50"
+            className="hover:bg-orange-50 max-lg:h-11 max-lg:gap-1"
             style={{
               color: "#ea580c",
               borderColor: "#ea580c",
@@ -177,7 +179,7 @@ export const CurrentTaskFooter = ({
             size="sm"
             variant="outline"
             onClick={() => onTaskTimer(currentTask.id, "stop")}
-            className="hover:bg-red-50"
+            className="hover:bg-red-50 max-lg:h-11 max-lg:gap-1"
             style={{
               color: "#dc2626",
               borderColor: "#dc2626",

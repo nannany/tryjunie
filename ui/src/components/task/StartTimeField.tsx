@@ -177,7 +177,7 @@ export const StartTimeField = ({
     >
       <span style={{ color: categoryColor }}>開始: </span>
       <span style={{ color: categoryColor }}>
-        {formatTimeAsHHmm(fieldValue) || `(クリックして設定)`}
+        {formatTimeAsHHmm(fieldValue) || "未設定"}
       </span>
     </p>
   );

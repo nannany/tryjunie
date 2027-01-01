@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "./ui/button";
-import { LogIn, LogOut, Key } from "lucide-react";
+import { LogIn, LogOut, Key, Menu, ListChecks } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+
+import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
 const supabase = createClient();
 
@@ -39,17 +41,21 @@ const Navbar = () => {
   };
 
   return (
-    <nav className="border-b bg-background px-4 py-3">
+    <nav className="border-b bg-background px-4 py-3 max-lg:py-2">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Link to="/" className="text-xl font-bold">
+          <Link
+            to="/"
+            className="flex items-center gap-2 text-xl font-bold max-lg:text-base"
+          >
+            <ListChecks className="h-8 w-8 rounded-xl bg-indigo-600 p-1.5 text-white lg:hidden" />
             タスクマネージャー
           </Link>
           <Button
             asChild
             variant="ghost"
             size="sm"
-            className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
+            className="hidden lg:flex items-center gap-1 text-muted-foreground hover:text-foreground"
           >
             <a
               href="https://github.com/nannany/tryjunie"
@@ -73,28 +79,75 @@ const Navbar = () => {
             // ローディング中は何も表示しない、またはローディングインジケーターを表示
             <span className="text-sm text-muted-foreground">Loading...</span>
           ) : isAuthenticated ? (
-            <div className="flex items-center gap-2">
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="flex items-center gap-1 mr-2"
-              >
-                <Link to="/integration-keys">
-                  <Key className="h-4 w-4" />
-                  インテグレーションキー
-                </Link>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleLogout}
-                className="flex items-center gap-1"
-              >
-                <LogOut className="h-4 w-4" />
-                ログアウト
-              </Button>
-            </div>
+            <>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="lg:hidden h-11 w-11"
+                    aria-label="メニュー"
+                  >
+                    <Menu />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="grid w-60 p-2">
+                  <Button
+                    asChild
+                    variant="ghost"
+                    className="justify-start h-11"
+                  >
+                    <Link to="/integration-keys">
+                      <Key />
+                      インテグレーションキー
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant="ghost"
+                    className="justify-start h-11"
+                  >
+                    <a
+                      href="https://github.com/nannany/tryjunie"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      GitHub
+                    </a>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="justify-start h-11"
+                    onClick={handleLogout}
+                  >
+                    <LogOut />
+                    ログアウト
+                  </Button>
+                </PopoverContent>
+              </Popover>
+              <div className="hidden lg:flex items-center gap-2">
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="flex items-center gap-1 mr-2"
+                >
+                  <Link to="/integration-keys">
+                    <Key className="h-4 w-4" />
+                    インテグレーションキー
+                  </Link>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleLogout}
+                  className="flex items-center gap-1"
+                >
+                  <LogOut className="h-4 w-4" />
+                  ログアウト
+                </Button>
+              </div>
+            </>
           ) : (
             <Button asChild variant="outline" size="sm">
               <Link to="/login" className="flex items-center gap-1">

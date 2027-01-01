@@ -41,8 +41,8 @@ export const TaskTitleField = ({
 
   return (
     <p
-      className={`font-medium mb-2 cursor-pointer hover:bg-gray-50 p-1 rounded ${
-        isCompleted ? "line-through text-gray-500" : ""
+      className={`font-medium mb-2 cursor-pointer hover:bg-gray-50 p-1 rounded max-lg:p-0 max-lg:mb-1 max-lg:font-semibold max-lg:text-[15px] max-lg:leading-snug [overflow-wrap:anywhere] ${
+        isCompleted ? "line-through text-gray-500" : "max-lg:!text-slate-900"
       }`}
       style={{ color: isCompleted ? undefined : categoryColor }}
       onClick={() => handleEditStart(task.id, "title", task.title)}

@@ -9,7 +9,13 @@ import React, {
 } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Calendar, Clipboard } from "lucide-react";
+import {
+  Calendar,
+  Clipboard,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useSupabaseUser } from "@/lib/supabase/hooks/useSupabaseUser";
 import { Input } from "@/components/ui/input";
@@ -21,7 +27,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { format } from "date-fns";
+import { format, addDays, isToday } from "date-fns";
 import { ja } from "date-fns/locale";
 import {
   closestCenter,
@@ -58,6 +64,8 @@ const TaskList = () => {
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(
     new Date(),
   );
+  const [dateOpen, setDateOpen] = useState(false);
+  const completed = tasks.filter((task) => task.end_time).length;
   const [taskSuggestions, setTaskSuggestions] = useState<
     {
       title: string;
@@ -183,6 +191,7 @@ const TaskList = () => {
 
   // タスクを取得
   useEffect(() => {
+    let cancelled = false;
     if (selectedDate) {
       (async (date: Date) => {
         const { data, error } = await supabase
@@ -199,6 +208,7 @@ const TaskList = () => {
           .order("start_time", { ascending: true, nullsFirst: true })
           .order("task_order", { ascending: true, nullsFirst: true });
 
+        if (cancelled) return;
         if (error) {
           console.error("Error fetching tasks:", error);
         } else if (data) {
@@ -209,6 +219,9 @@ const TaskList = () => {
         }
       })(selectedDate);
     }
+    return () => {
+      cancelled = true;
+    };
   }, [selectedDate]);
 
   // 完了予定時刻を計算
@@ -542,39 +555,63 @@ const TaskList = () => {
 
   return (
     <TaskProvider value={taskContextValue}>
-      <div className="space-y-6 pb-20">
-        <div className="flex items-center justify-between">
+      <div
+        className={cn(
+          "space-y-3 lg:space-y-6 pb-20",
+          currentRunningTask &&
+            "max-lg:pb-[calc(9rem+env(safe-area-inset-bottom))]",
+        )}
+      >
+        <div className="flex items-center justify-between max-lg:flex-row-reverse max-lg:gap-2">
           <div className="flex items-center gap-2">
             <Button
               onClick={handleCopyToClipboard}
               variant="outline"
               size="sm"
-              className="flex items-center gap-1"
+              className="flex items-center gap-1 max-lg:h-11 max-lg:w-11 max-lg:bg-white"
               aria-label="タスクをマークダウン形式でクリップボードにコピー"
               title="タスク一覧をマークダウンチェックボックス形式でコピーします"
             >
               <Clipboard className="h-4 w-4" />
-              マークダウンでコピー
+              <span className="hidden lg:inline">マークダウンでコピー</span>
             </Button>
             {totalEstimatedMinutes > 0 && (
-              <p className="text-sm text-muted-foreground">
+              <p className="hidden lg:block text-sm text-muted-foreground">
                 完了予定: {calculateEndTime(totalEstimatedMinutes)}
               </p>
             )}
           </div>
-          <div className="text-right">
-            <Popover>
+          <div className="text-right max-lg:flex max-lg:flex-1 max-lg:items-center max-lg:justify-between max-lg:rounded-xl max-lg:border max-lg:bg-white">
+            <Button
+              aria-label="前日"
+              variant="ghost"
+              className="lg:hidden h-11 w-11"
+              onClick={() =>
+                setSelectedDate((d) => addDays(d ?? new Date(), -1))
+              }
+            >
+              <ChevronLeft />
+            </Button>
+            <Popover open={dateOpen} onOpenChange={setDateOpen}>
               <PopoverTrigger asChild>
                 <Button
                   variant={"outline"}
                   className={cn(
-                    "w-[240px] justify-start text-left font-normal",
+                    "max-lg:flex-1 max-lg:h-11 max-lg:px-0 max-lg:gap-0 max-lg:border-0 max-lg:shadow-none max-lg:font-semibold lg:w-[240px] lg:justify-start text-left font-normal",
                     !selectedDate && "text-muted-foreground",
                   )}
                 >
-                  <Calendar className="mr-2 h-4 w-4" />
+                  <Calendar className="mr-2 h-4 w-4 max-[360px]:hidden" />
                   {selectedDate ? (
-                    format(selectedDate, "PPP", { locale: ja })
+                    <>
+                      <span className="lg:hidden">
+                        {isToday(selectedDate) ? "今日 · " : ""}
+                        {format(selectedDate, "M月d日 (E)", { locale: ja })}
+                      </span>
+                      <span className="hidden lg:inline">
+                        {format(selectedDate, "PPP", { locale: ja })}
+                      </span>
+                    </>
                   ) : (
                     <span>日付を選択</span>
                   )}
@@ -584,26 +621,73 @@ const TaskList = () => {
                 <CalendarComponent
                   mode="single"
                   selected={selectedDate}
-                  onSelect={setSelectedDate}
+                  onSelect={(date) => {
+                    if (date) {
+                      setSelectedDate(date);
+                      setDateOpen(false);
+                    }
+                  }}
                   initialFocus
                   locale={ja}
                 />
               </PopoverContent>
             </Popover>
+            <Button
+              aria-label="翌日"
+              variant="ghost"
+              className="lg:hidden h-11 w-11"
+              onClick={() =>
+                setSelectedDate((d) => addDays(d ?? new Date(), 1))
+              }
+            >
+              <ChevronRight />
+            </Button>
           </div>
         </div>
+        <section
+          aria-label="進捗"
+          className="lg:hidden rounded-2xl bg-indigo-600 text-white px-4 py-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <span className="font-semibold text-xl tabular-nums">
+                {completed} / {tasks.length}
+              </span>{" "}
+              <span className="text-xs">完了</span>
+            </div>
+            <div className="text-right text-sm">
+              残り見積 <strong>{totalEstimatedMinutes}分</strong>
+              {totalEstimatedMinutes > 0 &&
+                selectedDate &&
+                isToday(selectedDate) && (
+                  <div className="text-xs text-indigo-100">
+                    完了予定 {calculateEndTime(totalEstimatedMinutes)}
+                  </div>
+                )}
+            </div>
+          </div>
+          <div className="h-1.5 rounded-full bg-white/25 mt-3">
+            <div
+              className="h-full rounded-full bg-white transition-all"
+              style={{
+                width: (completed / Math.max(tasks.length, 1)) * 100 + "%",
+              }}
+            />
+          </div>
+        </section>
 
         {/* クイックタスク追加フォーム */}
-        <Card className="border-dashed border-2">
-          <CardContent className="pt-6">
+        <Card className="lg:border-dashed lg:border-2 max-lg:shadow-none">
+          <CardContent className="pt-6 max-lg:p-1.5">
             <div className="flex gap-3">
-              <div className="relative flex-1">
+              <div className="relative min-w-0 flex-1">
                 <Input
                   placeholder="新しいタスク名を入力"
                   value={newTaskTitle}
                   onChange={handleTaskTitleChange}
                   onKeyDown={handleNewTaskKeyDown}
-                  className="w-full"
+                  aria-label="新しいタスク名"
+                  className="w-full max-lg:h-11 max-lg:text-base max-lg:shadow-none max-lg:border-0"
                   onBlur={() => {
                     // 少し遅延してから非表示にする（クリックイベントを処理するため）
                     setTimeout(() => setShowSuggestions(false), 200);
@@ -620,7 +704,7 @@ const TaskList = () => {
                       <div
                         key={suggestion.title}
                         className={cn(
-                          "px-3 py-2 cursor-pointer hover:bg-gray-100",
+                          "break-words px-3 py-2 cursor-pointer hover:bg-gray-100",
                           selectedSuggestionIndex === index &&
                             "bg-blue-50 text-blue-600",
                         )}
@@ -632,18 +716,24 @@ const TaskList = () => {
                   </div>
                 )}
               </div>
-              <Button onClick={handleAddTask} disabled={!newTaskTitle.trim()}>
-                クイック追加
+              <Button
+                className="max-lg:h-11 max-lg:bg-indigo-600 max-lg:rounded-lg max-lg:px-3 max-lg:gap-1"
+                onClick={handleAddTask}
+                disabled={!newTaskTitle.trim()}
+              >
+                <Plus className="lg:hidden" />
+                <span className="lg:hidden">追加</span>
+                <span className="hidden lg:inline">クイック追加</span>
               </Button>
             </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
+        <Card className="max-lg:bg-transparent max-lg:border-0 max-lg:shadow-none">
+          <CardHeader className="max-lg:px-1 max-lg:pt-2 max-lg:pb-3">
             <CardTitle>タスク一覧</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="max-lg:p-0">
             <Suspense
               fallback={
                 <p className="text-center text-muted-foreground">
@@ -651,7 +741,7 @@ const TaskList = () => {
                 </p>
               }
             >
-              <div className="space-y-4">
+              <div className="space-y-2.5 lg:space-y-4">
                 {tasks.length > 0 ? (
                   <DndContext
                     sensors={sensors}

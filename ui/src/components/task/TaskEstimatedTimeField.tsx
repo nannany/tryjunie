@@ -129,7 +129,7 @@ export const TaskEstimatedTimeField = ({
     >
       <span style={{ color: categoryColor }}>見積もり: </span>
       <span style={{ color: categoryColor }}>
-        {formatEstimatedTime(task.estimated_minute) || "0分 (クリックして設定)"}
+        {formatEstimatedTime(task.estimated_minute) || "未設定"}
       </span>
     </button>
   );

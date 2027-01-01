@@ -22,9 +22,10 @@ export const TaskTimerButton = ({
     return (
       <Button
         size="icon"
+        aria-label={task.title + "を開始"}
         variant="outline"
         onClick={() => handleTaskTimer(task.id, "start")}
-        className="h-8 w-8 hover:bg-opacity-10"
+        className="h-8 w-8 hover:bg-opacity-10 lg:row-span-2 max-lg:h-11 max-lg:w-11 max-lg:rounded-full shrink-0"
         style={{
           color: categoryColor,
           borderColor: categoryColor,
@@ -40,9 +41,10 @@ export const TaskTimerButton = ({
     return (
       <Button
         size="icon"
+        aria-label={task.title + "を完了"}
         variant="outline"
         onClick={() => handleTaskTimer(task.id, "stop")}
-        className="h-8 w-8 hover:bg-opacity-10"
+        className="h-8 w-8 hover:bg-opacity-10 lg:row-span-2 max-lg:h-11 max-lg:w-11 max-lg:rounded-full shrink-0"
         style={{
           color: categoryColor,
           borderColor: categoryColor,
@@ -57,8 +59,9 @@ export const TaskTimerButton = ({
   return (
     <Button
       size="icon"
+      aria-label={task.title + "を繰り返す"}
       variant="outline"
-      className="h-8 w-8 hover:bg-opacity-10"
+      className="h-8 w-8 hover:bg-opacity-10 lg:row-span-2 max-lg:h-11 max-lg:w-11 max-lg:rounded-full shrink-0"
       style={{
         color: categoryColor,
         borderColor: categoryColor,
