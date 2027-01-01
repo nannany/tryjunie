@@ -36,13 +36,15 @@ Deno.test("handshake, list, scoped search, create and update", async () => {
     ]);
     const task = { id, title: "task", user_id: "not-for-client" };
     return Promise.resolve(Response.json(
-      String(url).endsWith("search-tasks-per-day")
+      args.p_action === "authorize"
+        ? { authorized: true }
+        : args.p_action === "search_tasks_per_day"
         ? { tasks: [task] }
         : { task },
     ));
   };
   const call = async (msg: unknown, key = "fake") => {
-    const r = await handle(request(msg, key), base, mock);
+    const r = await handle(request(msg, key), base, "service", mock);
     assert.equal(r.status, 200);
     return await r.json();
   };
@@ -50,7 +52,12 @@ Deno.test("handshake, list, scoped search, create and update", async () => {
   const tools = (await call({ method: "tools/list" })).result.tools;
   assert.deepEqual(tools.map((t: { name: string }) => t.name).sort(), [
     "create_task",
+    "finish_task",
+    "pause_task",
+    "reorder_tasks",
+    "resume_task",
     "search_tasks_per_day",
+    "start_task",
     "update_task",
   ]);
   const date = "2027-01-01";
@@ -70,7 +77,11 @@ Deno.test("handshake, list, scoped search, create and update", async () => {
     assert.equal(JSON.parse(result.result.content[0].text).task.id, id);
   }
   assert.deepEqual(calls.slice(2), [
-    [base + "/functions/v1/search-tasks-per-day", "fake", { date }],
+    [base + "/rest/v1/rpc/mcp_task_action", null, {
+      p_key: "fake",
+      p_action: "search_tasks_per_day",
+      p_args: { date },
+    }],
     [base + "/functions/v1/task-management", "other", create],
     [base + "/functions/v1/update-task", "other", update],
   ]);
@@ -81,16 +92,23 @@ Deno.test("reject missing or revoked key, browser origins and invalid inputs", a
     calls++;
     return Promise.resolve(new Response("private detail", { status: 403 }));
   };
-  assert.equal((await handle(request(init, ""), base, deny)).status, 401);
+  assert.equal(
+    (await handle(request(init, ""), base, "service", deny)).status,
+    401,
+  );
   assert.equal(
     (await handle(
       request(init, "fake", { origin: "https://elsewhere.invalid" }),
       base,
+      "service",
       deny,
     )).status,
     403,
   );
-  assert.equal((await handle(request(init), base, deny)).status, 401);
+  assert.equal(
+    (await handle(request(init), base, "service", deny)).status,
+    401,
+  );
   for (
     const msg of [
       tool("create_task", { title: "x", user_id: id }),
@@ -103,15 +121,67 @@ Deno.test("reject missing or revoked key, browser origins and invalid inputs", a
       }),
     ]
   ) {
-    const reply = await (await handle(request(msg), base, deny)).json();
+    const reply = await (await handle(request(msg), base, "service", deny))
+      .json();
     assert.ok(reply.error || reply.result?.isError);
   }
   assert.equal(calls, 1);
   const error = await (await handle(
     request(tool("create_task", { title: "x" })),
     base,
+    "service",
     deny,
   )).json();
   assert.ok(error.result.isError);
   assert.ok(!JSON.stringify(error).includes("private detail"));
+});
+Deno.test("dispatch scoped timer and ordering tools; never return private upstream fields", async () => {
+  const rpc: typeof fetch = (url, opts) => {
+    assert.equal(url, base + "/rest/v1/rpc/mcp_task_action");
+    assert.equal(
+      new Headers(opts?.headers).get("authorization"),
+      "Bearer service",
+    );
+    const { p_key, p_action, p_args } = JSON.parse(String(opts?.body));
+    assert.equal(p_key, "fake");
+    const task = {
+      id,
+      title: "sample",
+      status: "paused",
+      active_seconds: 420,
+      user_id: "private",
+    };
+    if (p_action === "reorder_tasks") {
+      assert.deepEqual(p_args.ids, [id]);
+      return Promise.resolve(Response.json({ tasks: [task] }));
+    }
+    assert.deepEqual(p_args, { id });
+    return Promise.resolve(Response.json({ task }));
+  };
+  for (
+    const name of [
+      "start_task",
+      "pause_task",
+      "resume_task",
+      "finish_task",
+      "reorder_tasks",
+    ]
+  ) {
+    const msg = tool(
+      name,
+      name === "reorder_tasks" ? { date: "2027-01-01", ids: [id] } : { id },
+    );
+    const reply = await (await handle(request(msg), base, "service", rpc))
+      .json();
+    assert.match(reply.result.content[0].text, /active_seconds":420/);
+    assert.doesNotMatch(JSON.stringify(reply), /private|service/);
+  }
+  const denied = await (await handle(
+    request(tool("resume_task", { id })),
+    base,
+    "service",
+    () => Promise.resolve(Response.json({ error: "invalid_transition" })),
+  )).json();
+  assert.equal(denied.result.isError, true);
+  assert.equal(denied.result.content[0].text, "invalid_transition");
 });
