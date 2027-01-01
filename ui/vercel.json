@@ -2,8 +2,51 @@
   "installCommand": "npm install --legacy-peer-deps",
   "rewrites": [
     {
+      "source": "/mcp",
+      "destination": "https://vehthsanmculqrnxhpkx.supabase.co/functions/v1/tryjunie-mcp/mcp"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/mcp",
+      "destination": "https://vehthsanmculqrnxhpkx.supabase.co/functions/v1/tryjunie-mcp/resource"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "https://vehthsanmculqrnxhpkx.supabase.co/functions/v1/tryjunie-mcp/resource"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "https://vehthsanmculqrnxhpkx.supabase.co/functions/v1/tryjunie-mcp/issuer"
+    },
+    {
+      "source": "/oauth/token",
+      "destination": "https://vehthsanmculqrnxhpkx.supabase.co/functions/v1/tryjunie-mcp/token"
+    },
+    {
+      "source": "/oauth/consent",
+      "destination": "https://vehthsanmculqrnxhpkx.supabase.co/functions/v1/tryjunie-mcp/consent"
+    },
+    {
       "source": "/(.*)",
       "destination": "/"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/oauth/:path*",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        }
+      ]
     }
   ]
 }

@@ -18,6 +18,13 @@ export function createClient() {
     import.meta.env.VITE_SUPABASE_URL!,
     // @ts-ignore: TS2339
     import.meta.env.VITE_SUPABASE_ANON_KEY!,
+    {
+      auth: {
+        detectSessionInUrl: !/^\/oauth\/authorize\/*$/i.test(
+          window.location.pathname,
+        ),
+      },
+    },
   );
 
   return supabaseInstance;

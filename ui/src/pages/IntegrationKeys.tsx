@@ -1,3 +1,4 @@
+import { DisconnectChatGPT } from "./OAuthConsent";
 import React, { useState, useEffect } from "react";
 import {
   PlusCircle,
@@ -208,6 +209,7 @@ const IntegrationKeysPage = () => {
         </p>
       </div>
 
+      <DisconnectChatGPT />
       {/* 新しいキーの作成フォーム */}
       <Card className="mb-8">
         <CardHeader>

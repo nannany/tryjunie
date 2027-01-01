@@ -34,6 +34,7 @@ export function LoginForm({
         password,
       });
       if (error) throw error;
+      if (location.pathname === "/oauth/authorize") return;
       location.replace(
         new URLSearchParams(location.search).get("next") === "dots"
           ? "/dots"
