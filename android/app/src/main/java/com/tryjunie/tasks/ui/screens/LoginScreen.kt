@@ -8,31 +8,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.tryjunie.tasks.R
 import com.tryjunie.tasks.ui.viewmodels.AuthViewModel
 
 @Composable
-fun LoginScreen(
-    onLoginSuccess: () -> Unit,
-    viewModel: AuthViewModel = hiltViewModel()
-) {
-    var email by remember { mutableStateOf("") }
+fun LoginScreen(viewModel: AuthViewModel, networkError: Boolean) {
+    var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    
-    val currentUser by viewModel.currentUser.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
-    val error by viewModel.error.collectAsState()
-
-    LaunchedEffect(currentUser) {
-        if (currentUser != null) {
-            onLoginSuccess()
-        }
-    }
+    var register by rememberSaveable { mutableStateOf(false) }
+    val isLoading = viewModel.busy
+    val error = viewModel.message ?: if (networkError) "通信環境を確認してください。" else null
 
     Column(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState())
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -50,6 +42,7 @@ fun LoginScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
+            singleLine = true,
             enabled = !isLoading
         )
 
@@ -61,12 +54,13 @@ fun LoginScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 24.dp),
+            singleLine = true,
             enabled = !isLoading
         )
 
         if (error != null) {
             Text(
-                text = error ?: "",
+                text = error,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(bottom = 16.dp)
             )
@@ -74,11 +68,10 @@ fun LoginScreen(
 
         Button(
             onClick = {
-                viewModel.clearError()
-                viewModel.login(email, password)
+                viewModel.submit(email, password, register)
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !isLoading && email.isNotBlank() && password.isNotBlank()
+            enabled = !isLoading && email.isNotBlank() && password.isNotBlank() && (!register || password.length >= 6)
         ) {
             if (isLoading) {
                 CircularProgressIndicator(
@@ -86,8 +79,17 @@ fun LoginScreen(
                     color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
-                Text(stringResource(R.string.login))
+                Text(if (register) "アカウントを作成" else "ログイン")
             }
+        }
+
+        if (register) Text("パスワードは6文字以上です", Modifier.padding(top = 12.dp))
+        TextButton(enabled = !isLoading, onClick = {
+            register = !register
+            password = ""
+            viewModel.clearMessage()
+        }) {
+            Text(if (register) "ログインに戻る" else "新規登録")
         }
     }
 }

@@ -5,9 +5,10 @@
 ## 概要
 
 Kotlin と Jetpack Compose を使用したネイティブAndroidアプリです。
-機能は `ui/` フォルダのWebアプリと同じです：
+Supabase を設定すると、Web 版と同じアカウントでタスクを管理できます。
 
-- タスク一覧の表示と管理
+- 日付ごとの一覧、完了件数、残りの見積もり時間
+- カテゴリの選択、時間計測、完了、計測のリセット
 - タスクの作成・編集・削除
 - 認証機能（ログイン・登録）
 - Supabase バックエンドとの連携
@@ -32,14 +33,18 @@ Kotlin と Jetpack Compose を使用したネイティブAndroidアプリです�
 
 ### 環境変数
 
-Supabase の設定が必要です。以下の方法で環境変数を設定してください：
+**端末内モード**では接続設定は不要です。両方の変数を未設定にして `./gradlew assembleDebug` を実行し、`app/build/outputs/apk/debug/app-debug.apk` をインストールします。データは端末内の DataStore に保存され、アンインストール時に削除されます。
+
+**クラウドモード**では HTTPS のプロジェクト URL と公開用の anon キーを両方設定して再ビルドします。環境変数は local.properties より優先されます。APK に含まれるため、service_role キーは使用しないでください。サーバーにはリポジトリのマイグレーションを適用してください。メール確認が有効な場合は、登録メールのリンクを開いてからログインします。
+
+両モードのデータは独立しており、自動移行はありません。クラウドモードでは通信が必要です。ほかの端末で変更した内容は再読み込みボタンで取得します。
 
 #### 方法1: local.properties に追加（推奨）
 
 `android/local.properties` ファイルに以下を追加：
 
 ```properties
-SUPABASE_URL=your-supabase-url
+SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_ANON_KEY=your-supabase-anon-key
 ```
 
@@ -48,7 +53,7 @@ SUPABASE_ANON_KEY=your-supabase-anon-key
 以下の環境変数を設定：
 
 ```bash
-export SUPABASE_URL="your-supabase-url"
+export SUPABASE_URL="https://your-project.supabase.co"
 export SUPABASE_ANON_KEY="your-supabase-anon-key"
 ```
 
@@ -65,7 +70,7 @@ export SUPABASE_ANON_KEY="your-supabase-anon-key"
 Android Studio が自動的に Gradle Sync を開始します。
 初回は依存関係のダウンロードに時間がかかります。
 
-### 3. 環境変数の設定
+### 3. 環境変数の設定（クラウドモードのみ）
 
 上記の「環境変数」セクションを参照して、Supabase の設定を行ってください。
 
@@ -369,13 +374,11 @@ fun TaskItemPreview() {
 
 ## 今後の実装予定
 
-- [ ] タスクの編集機能
 - [ ] タスクのドラッグ&ドロップ並び替え
 - [ ] カテゴリ管理
-- [ ] タスクタイマー機能
 - [ ] インテグレーションキー管理
 - [ ] ダークモード対応の改善
-- [ ] オフライン対応（Room DB）
+- [ ] クラウドモードでのオフライン編集・再同期
 
 ## リリースビルド
 

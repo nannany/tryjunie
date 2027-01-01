@@ -1,77 +1,106 @@
 package com.tryjunie.tasks.ui.viewmodels
 
+import androidx.compose.runtime.*
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.tryjunie.tasks.data.TaskRepository
-import com.tryjunie.tasks.domain.Task
-import com.tryjunie.tasks.domain.TaskCreate
+import com.tryjunie.tasks.data.TaskStore
+import com.tryjunie.tasks.domain.*
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
+import kotlinx.datetime.*
 import javax.inject.Inject
+
+fun today() = Clock.System.todayIn(TimeZone.currentSystemDefault())
 
 @HiltViewModel
 class TaskListViewModel @Inject constructor(
-    private val taskRepository: TaskRepository
+    private val store: TaskStore,
+    private val saved: SavedStateHandle
 ) : ViewModel() {
+    var date by mutableStateOf(saved.get<String>("date")?.let { LocalDate.parse(it) } ?: today())
+        private set
+    var tasks by mutableStateOf(emptyList<Task>())
+        private set
+    var categories by mutableStateOf(emptyList<Category>())
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var editing by mutableStateOf(false)
+        private set
+    var selected by mutableStateOf<Task?>(null)
+        private set
+    var confirming by mutableStateOf<Task?>(null)
+        private set
 
-    private val _tasks = MutableStateFlow<List<Task>>(emptyList())
-    val tasks: StateFlow<List<Task>> = _tasks.asStateFlow()
+    init { load(date) }
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
-
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
-
-    init {
-        loadTasks()
-    }
-
-    fun loadTasks() {
+    private fun request(message: String, work: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        error = null
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
-            
-            val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-            taskRepository.getTasks(today)
-                .onSuccess { _tasks.value = it }
-                .onFailure { _error.value = it.message }
-            
-            _isLoading.value = false
+            try {
+                work()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                error = message
+            } finally {
+                busy = false
+            }
         }
     }
 
-    fun createTask(title: String, description: String = "", estimatedMinute: Int? = null) {
-        viewModelScope.launch {
-            val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-            val taskCreate = TaskCreate(
-                title = title,
-                description = description,
-                estimatedMinute = estimatedMinute,
-                taskDate = today
-            )
-            
-            taskRepository.createTask(taskCreate)
-                .onSuccess { loadTasks() }
-                .onFailure { _error.value = it.message }
-        }
+    fun load(day: LocalDate) = request("読み込めませんでした。接続を確認してください。") {
+        confirming = null
+        if (day != date) tasks = emptyList()
+        date = day
+        saved["date"] = day.toString()
+        tasks = store.getTasks(day)
+        categories = store.categories()
     }
 
-    fun deleteTask(taskId: String) {
-        viewModelScope.launch {
-            taskRepository.deleteTask(taskId)
-                .onSuccess { loadTasks() }
-                .onFailure { _error.value = it.message }
-        }
+    fun open(task: Task?) {
+        confirming = null
+        selected = task
+        editing = true
+        error = null
     }
 
-    fun clearError() {
-        _error.value = null
+    fun confirm(task: Task) {
+        confirming = task
+        error = null
+    }
+
+    fun close() {
+        editing = false
+        confirming = null
+        selected = null
+        error = null
+    }
+
+    fun save(draft: TaskDraft) = request("保存できませんでした。接続を確認してください。") {
+        val task = selected
+        if (task == null) tasks = tasks + store.create(date, draft)
+        else replace(store.edit(task, draft))
+        close()
+    }
+
+    fun timer(task: Task, action: TimerAction) = request("計測状態を変更できませんでした。") {
+        replace(store.timer(task, action))
+    }
+
+    private fun replace(task: Task) {
+        tasks = tasks.map { if (it.id == task.id) task else it }
+    }
+
+    fun delete(task: Task) = request("削除できませんでした。") {
+        store.delete(task)
+        tasks = tasks.filterNot { it.id == task.id }
+        close()
     }
 }
