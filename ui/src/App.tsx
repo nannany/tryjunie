@@ -9,6 +9,7 @@ import ForgotPassword from "@/pages/ForgotPassword";
 import ResetPassword from "@/pages/ResetPassword";
 import NotFound from "@/pages/NotFound";
 import TaskList from "./pages/TaskList/TaskList";
+import Dots from "./pages/Dots";
 import IntegrationKeys from "./pages/IntegrationKeys";
 
 function App() {
@@ -30,6 +31,14 @@ function App() {
             element={
               <RequireAuth>
                 <TaskList />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="dots"
+            element={
+              <RequireAuth>
+                <Dots />
               </RequireAuth>
             }
           />
